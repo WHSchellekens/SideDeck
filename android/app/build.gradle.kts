@@ -72,6 +72,30 @@ android {
         }
     }
 
+    // ONNX Runtime (the Beat This! beat tracker) ships four ABIs and a Java
+    // binding. The engine opens libonnxruntime.so itself, so the binding goes,
+    // and so do the ABIs this build doesn't make (Flutter passes
+    // target-platform; it has no 32-bit x86 engine at all). Excludes, not
+    // abiFilters, so F-Droid's --split-per-abi keeps working.
+    packaging {
+        jniLibs {
+            excludes += "**/libonnxruntime4j_jni.so"
+            excludes += "lib/x86/libonnxruntime.so"
+            val targets = (project.findProperty("target-platform") as String?)?.split(",")
+            if (targets != null) {
+                val abiOf = mapOf(
+                    "android-arm" to "armeabi-v7a",
+                    "android-arm64" to "arm64-v8a",
+                    "android-x64" to "x86_64",
+                )
+                val built = targets.mapNotNull { abiOf[it.trim()] }.toSet()
+                for (abi in abiOf.values) {
+                    if (abi !in built) excludes += "lib/$abi/libonnxruntime.so"
+                }
+            }
+        }
+    }
+
     // F-Droid rejects AGP's Google-only "Dependency metadata" signing block.
     // Play/local builds keep it; F-Droid sets -Pfdroid (see metadata YAML).
     dependenciesInfo {
@@ -89,6 +113,12 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Runs the Beat This! model for track analysis (MIT). Only its native
+    // library is used, through the C API (native/engine/beat_model.hpp).
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
 }
 
 // Per-ABI versionCodes for F-Droid split APKs (build-flutter.yml).

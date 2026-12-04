@@ -53,3 +53,24 @@
 - Used for: Queen Mary TempoTrackV2 raw beats; GetKeyMode (chromagram / ConstantQ)
 - Constant-tempo BPM: Mixxx BeatUtils port in `native/engine/beat_utils.hpp`
 - kissfft inside `ext/kissfft` is BSD-3-Clause
+
+## libKeyFinder — GPL-3.0-or-later
+- Path: `third_party/libkeyfinder`
+- Upstream: https://github.com/mixxxdj/libkeyfinder (941e517, v2.2.8)
+- Used for: key detection on Android (`native/engine/key_finder.hpp`)
+- Vendored subset: `src/` + LICENSE + README (no tests, examples, packaging)
+- Changed: `src/fftadapter.cpp` (FFTW) is replaced by `src/fftadapter_qm.cpp`,
+  the same adapter on qm-dsp's FFTReal (kissfft), so no FFTW is needed.
+  Built by `third_party/libkeyfinder.cmake`.
+
+## ONNX Runtime C API headers — MIT
+- Path: `third_party/onnxruntime/include`
+- Upstream: the headers in Maven `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`
+- Used for: running the Beat This! model (`native/engine/beat_model.hpp`). The
+  library itself comes from that AAR (Gradle) and is opened with dlopen, so
+  nothing links against it; any runtime with C API version 17 or newer works.
+
+## Beat This! model — MIT
+- Path: `assets/models/beat_this_small.onnx` (+ `LICENSE-beat_this.txt`)
+- Upstream: https://github.com/CPJKU/beat_this ("small0" checkpoint)
+- Made by `tool/export_beat_this.py`, which checks the export against PyTorch

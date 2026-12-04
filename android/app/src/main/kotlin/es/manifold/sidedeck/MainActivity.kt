@@ -71,6 +71,21 @@ class MainActivity : FlutterActivity() {
                         UsbDevices.raiseMediaVolume(getSystemService(Context.AUDIO_SERVICE) as AudioManager)
                         result.success(null)
                     }
+                    // The analyzer's ONNX Runtime, loaded into the app's linker namespace
+                    // so the engine's dlopen("libonnxruntime.so") finds it. Off the main
+                    // thread: it is a large library. False means Queen Mary analyzes.
+                    "loadOnnxRuntime" -> {
+                        Thread({
+                            val ok = try {
+                                System.loadLibrary("onnxruntime")
+                                true
+                            } catch (e: Throwable) {
+                                Log.w("sidedeck", "onnxruntime not loaded: $e")
+                                false
+                            }
+                            mainHandler.post { result.success(ok) }
+                        }, "sidedeck-ort-load").start()
+                    }
                     "startSidekickListen" -> {
                         val handle = (call.argument<Number>("handle") ?: 0).toLong()
                         val appCtx = applicationContext

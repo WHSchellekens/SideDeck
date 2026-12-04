@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sidedeck/engine/beat_analyzer.dart';
 import 'package:sidedeck/engine/usb_output.dart';
 import 'package:sidedeck/state/dj_controller.dart';
 import 'package:sidedeck/state/ui_settings.dart';
@@ -86,6 +87,19 @@ class _SettingsPageState extends State<SettingsPage> {
     return 'Running ${s.bufferMode.label}: buffer ${s.bufferFrames} frames '
         '(${s.bufferMs.toStringAsFixed(1)} ms$fast)\n'
         'Underruns ${s.underruns}   ·   Output latency $latency$volume';
+  }
+
+  String _analyzerLine() {
+    final name = widget.dj.analyzerName;
+    if (name.isEmpty) return 'Loading the analyzer…';
+    if (name != 'queenmary') {
+      return 'Beat grid, tempo and bar lines from Beat This! (a neural beat tracker), '
+          'key from KeyFinder, over the whole track.';
+    }
+    return Platform.isAndroid
+        ? 'The beat model could not load on this phone; tempo and grid come from '
+            'Queen Mary, key from KeyFinder.'
+        : 'Tempo, grid and key from Queen Mary.';
   }
 
   String _onAirStatus() {
@@ -331,6 +345,37 @@ class _SettingsPageState extends State<SettingsPage> {
             value: widget.dj.quantize,
             onChanged: (v) async {
               await widget.dj.setQuantize(v);
+              if (mounted) setState(() {});
+            },
+          ),
+          const Divider(height: 32),
+          const Text(
+            'Analysis',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _analyzerLine(),
+            style: TextStyle(color: pal.muted, fontSize: 12, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          const Text('BPM range'),
+          const SizedBox(height: 4),
+          Text(
+            'A tempo outside it is doubled or halved until it fits. Applies to '
+            'tracks analyzed from now on; Analyze all in the library redoes the rest.',
+            style: TextStyle(color: pal.muted, fontSize: 12, height: 1.4),
+          ),
+          const SizedBox(height: 8),
+          SegmentedButton<BpmRange>(
+            showSelectedIcon: false,
+            segments: [
+              for (final r in BpmRange.values)
+                ButtonSegment(value: r, label: Text(r.label)),
+            ],
+            selected: {widget.dj.bpmRange},
+            onSelectionChanged: (sel) async {
+              await widget.dj.setBpmRange(sel.first);
               if (mounted) setState(() {});
             },
           ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:path/path.dart' as p;
 import 'package:sidedeck/engine/track_analyzer.dart';
 import 'package:sqflite/sqflite.dart';
@@ -6,7 +8,20 @@ class AnalysisCache {
   AnalysisCache._();
   static final instance = AnalysisCache._();
 
-  static const _analyzer = 'queenmary';
+  // Which analyzer's results are read and written (the "analyzer" column):
+  // set once the engine knows whether the beat model runs. A new analyzer
+  // simply doesn't match old rows, so tracks are analyzed again on demand.
+  static final Completer<String> _analyzerName = Completer<String>();
+
+  static void setAnalyzer(String name) {
+    if (!_analyzerName.isCompleted) _analyzerName.complete(name);
+  }
+
+  Future<String> get _analyzer => _analyzerName.future.timeout(
+        const Duration(seconds: 30),
+        onTimeout: () => 'queenmary',
+      );
+
   Database? _db;
 
   static Future<void> _createTable(Database db) async {
@@ -41,10 +56,11 @@ class AnalysisCache {
 
   Future<TrackAnalysis?> get(String path, int size, int mtime) async {
     final db = await _open();
+    final analyzer = await _analyzer;
     final rows = await db.query(
       'analysis',
       where: 'path = ? AND analyzer = ? AND size = ? AND mtime = ?',
-      whereArgs: [path, _analyzer, size, mtime],
+      whereArgs: [path, analyzer, size, mtime],
       limit: 1,
     );
     if (rows.isEmpty) return null;
@@ -65,9 +81,10 @@ class AnalysisCache {
     required double beatOffset,
   }) async {
     final db = await _open();
+    final analyzer = await _analyzer;
     await db.insert('analysis', {
       'path': path,
-      'analyzer': _analyzer,
+      'analyzer': analyzer,
       'size': size,
       'mtime': mtime,
       'bpm': bpm,

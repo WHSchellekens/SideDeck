@@ -55,6 +55,26 @@ qm-dsp (GNU General Public License 2.0 or later)
   key detection (GetKeyMode, Chromagram, ConstantQ, Decimator).
   Bundled kissfft is BSD-3-Clause (see third_party/qm-dsp/ext/kissfft).
 
+libKeyFinder (GNU General Public License 3.0 or later)
+  Copyright 2011-2015 Ibrahim Sha'ath
+  third_party/libkeyfinder
+  https://github.com/mixxxdj/libkeyfinder
+  Key detection on Android. Its FFTW backend is replaced by one on qm-dsp's
+  FFT (third_party/libkeyfinder/src/fftadapter_qm.cpp).
+
+Beat This! (MIT)
+  Copyright (c) 2024 Institute of Computational Perception, JKU Linz, Austria
+  assets/models/beat_this_small.onnx (license: assets/models/LICENSE-beat_this.txt)
+  https://github.com/CPJKU/beat_this
+  Beat and downbeat tracking model ("small0" checkpoint, exported to ONNX by
+  tool/export_beat_this.py)
+
+ONNX Runtime (MIT)
+  Copyright (c) Microsoft Corporation
+  third_party/onnxruntime (C API headers; license: third_party/onnxruntime/LICENSE)
+  Android library: Maven com.microsoft.onnxruntime:onnxruntime-android
+  Runs the Beat This! model on Android
+
 Space Grotesk (SIL Open Font License 1.1)
   assets/fonts (license: assets/fonts/SpaceGrotesk-OFL.txt)
   https://github.com/floriankarsten/space-grotesk

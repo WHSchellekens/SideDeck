@@ -27,6 +27,9 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/SpaceGrotesk-OFL.txt
+    # Beat This! small (MIT, see LICENSE-beat_this.txt); tool/export_beat_this.py
+    - assets/models/beat_this_small.onnx
+    - assets/models/LICENSE-beat_this.txt
   fonts:
     - family: SpaceGrotesk
       fonts:

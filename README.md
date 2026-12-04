@@ -37,6 +37,22 @@ with any USB mixer that takes two stereo decks.
   and at 0 the Sidekick gets silence. The rail shows it, lit orange below max
   (tap for max), and a banner warns when it's at 0.
 
+**Track analysis** (Android)
+
+- **Beat grid from a neural beat tracker**: [Beat This!](https://github.com/CPJKU/beat_this)
+  (JKU Linz, ISMIR 2024) finds the beats and downbeats over the whole track.
+  SideDeck fits one constant tempo to all of them, so the grid still holds at
+  the end of the track, and fine-tunes it onto the kicks.
+- **Bar lines on beat 1**: the orange bar lines follow the downbeats the model
+  hears, not just the first loud beat.
+- **Key from the whole track** with libKeyFinder, the detector Mixxx offers next
+  to Queen Mary's, instead of the first minute with Queen Mary.
+- **BPM range** (Settings): 70–140, 85–175, 98–195 or 118–235. A tempo outside
+  it is doubled or halved until it fits.
+- Analysis runs in the background, so loading an unanalyzed track no longer
+  freezes the screen. If the model can't run, Queen Mary analyzes as before;
+  Settings › Analysis says which one runs.
+
 **Beatmatching**
 
 - **Quantize** (Settings, on by default, in every mode): a deck you start
@@ -117,7 +133,7 @@ Everything from upstream SideDeck is still here:
 - Internal mixer: 3-band EQ, filter, crossfader
 - BPM and key analysis on load, cached in SQLite; Camelot labels
 - Beat detection with Queen Mary TempoTrackV2 + Mixxx BeatUtils; key with
-  Queen Mary GetKeyMode
+  Queen Mary GetKeyMode (iOS, and Android's fallback)
 - Sync, loops (½ / ×2 on the waveform), BPM ±0.1, temporary pitch bend
 - Keylock (pitch-held tempo), on by default
 - Tap the waveform to jump ±4 beats; GRID edits the beat grid (1 beat or 5 ms)
@@ -178,9 +194,11 @@ lib/                 Dart UI, controllers, Subsonic client, FFI
 native/engine/       C++ engine, EQ, analysis, iOS Core Audio
 android/app/         Android host, USB AudioTrack output, USB MIDI and input
 ios/                 iPhone host, CMake engine build
-third_party/         Oboe, Signalsmith, qm-dsp, dr_libs, ogg/opus/opusfile/vorbis
+third_party/         Oboe, Signalsmith, qm-dsp, libKeyFinder, ONNX Runtime headers,
+                     dr_libs, ogg/opus/opusfile/vorbis
 assets/fonts/        Space Grotesk (SIL OFL 1.1), the UI font
-tool/                App icon generator
+assets/models/       Beat This! small, the beat tracker (MIT)
+tool/                App icon generator; Beat This! ONNX export
 test/                Dart tests
 native/engine/test/  Host unit tests for engine helpers (ctest)
 ```

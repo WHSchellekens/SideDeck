@@ -6,6 +6,7 @@
 #include "last_error.hpp"
 #include "onair.hpp"
 #include "quantize.hpp"
+#include "resample.hpp"
 
 #include "log.hpp"
 #include "signalsmith-stretch.h"
@@ -1052,6 +1053,55 @@ struct Engine {
 #endif
 
 
+#ifdef SIDEDECK_NEURAL_ANALYSIS
+  // The whole track (up to kNeuralMaxSec), mixed to mono and resampled to
+  // targetSr with a proper low-pass, decoded in blocks so it is never held
+  // whole at the source rate.
+  static std::vector<float> decodeAnalyzeMono(const char* path, int targetSr) {
+    StreamingDecoder dec;
+    if (!dec.open(path) || dec.sampleRate < 1) {
+      return {};
+    }
+    uint64_t frames = dec.totalFrames;
+    const uint64_t lim = (uint64_t)(analyze_detail::kNeuralMaxSec * (double)dec.sampleRate);
+    if (lim < frames) {
+      frames = lim;
+    }
+    if (frames < 1) {
+      return {};
+    }
+    constexpr uint64_t kBlock = 65536;
+    std::vector<float> stereo((size_t)kBlock * 2);
+    std::vector<float> mono((size_t)kBlock);
+    std::vector<float> out;
+    out.reserve((size_t)((double)frames * targetSr / dec.sampleRate) + 16);
+    SincResampler resampler((int)dec.sampleRate, targetSr);
+    dec.seek(0);
+    uint64_t got = 0;
+    while (got < frames) {
+      const uint64_t n = dec.readStereo(stereo.data(), std::min<uint64_t>(kBlock, frames - got));
+      if (n == 0) {
+        break;
+      }
+      for (uint64_t i = 0; i < n; ++i) {
+        mono[(size_t)i] = 0.5f * (stereo[(size_t)i * 2] + stereo[(size_t)i * 2 + 1]);
+      }
+      if ((int)dec.sampleRate == targetSr) {
+        out.insert(out.end(), mono.begin(), mono.begin() + (std::ptrdiff_t)n);
+      } else {
+        resampler.push(mono.data(), (size_t)n, out);
+      }
+      got += n;
+    }
+    if (got < 1) {
+      return {};
+    }
+    if ((int)dec.sampleRate != targetSr) {
+      resampler.finish(out);
+    }
+    return out;
+  }
+#else
   // First 60s, mixed to mono and resampled for BPM/key.
   static std::vector<float> decodeAnalyzeMono(const char* path, int targetSr) {
     StreamingDecoder dec;
@@ -1085,6 +1135,7 @@ struct Engine {
     stereo.resize((size_t)got * 2);
     return resampleMono(interleavedToMono(stereo, 2, got), (int)dec.sampleRate, targetSr);
   }
+#endif
 
   static double fileDurationSec(const char* path) {
     StreamingDecoder dec;
@@ -1271,6 +1322,38 @@ int dj_analyze_file(const char* path, float* bpm, int* key, float* beat_offset) 
     *beat_offset = analysis.beatOffsetSec;
   }
   return 1;
+}
+
+void dj_set_beat_model(const unsigned char* data, int size) {
+#ifdef SIDEDECK_NEURAL_ANALYSIS
+  if (data && size > 0) {
+    neural::setModel(data, (size_t)size);
+  }
+#else
+  (void)data;
+  (void)size;
+#endif
+}
+
+int dj_prepare_analyzer(void) {
+#ifdef SIDEDECK_NEURAL_ANALYSIS
+  return neural::model() != nullptr ? 1 : 0;
+#else
+  return 0;
+#endif
+}
+
+const char* dj_analyzer_name(void) {
+#ifdef SIDEDECK_NEURAL_ANALYSIS
+  if (neural::available()) {
+    return neural::kAnalyzerName;
+  }
+#endif
+  return "queenmary";
+}
+
+void dj_set_bpm_range(float min_bpm, float max_bpm) {
+  analyze_detail::setBpmRange(min_bpm, max_bpm);
 }
 
 double dj_file_duration(const char* path) {

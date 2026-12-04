@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sidedeck/engine/analysis_cache.dart';
+import 'package:sidedeck/engine/beat_analyzer.dart';
 import 'package:sidedeck/engine/native_engine.dart';
 import 'package:sidedeck/engine/sidekick_link.dart';
 import 'package:sidedeck/engine/track_analyzer.dart';
@@ -64,12 +65,14 @@ class DjController extends ChangeNotifier {
     }
     _usbSub = UsbOutput.events().listen(_onUsbEvent);
     _loadPrefs();
+    _prepareAnalyzer();
   }
 
   static const _quantizePref = 'quantize';
   static const _usbBufferPref = 'usb_buffer';
   static const _listenPref = 'listen_to_mixer';
   static const _midiPref = 'read_mixer_midi';
+  static const _bpmRangePref = 'bpm_range';
   /// A mixer fader at or below this (of 127) is down.
   static const _faderDown = 3;
 
@@ -121,6 +124,11 @@ class DjController extends ChangeNotifier {
   int listenChannels = 0;
   /// Why listening is off or partial, '' when fine.
   String listenNote = '';
+  /// Settings > BPM range: analysis folds tempos into it.
+  BpmRange bpmRange = BpmRange.standard;
+  /// Which analyzer runs ("beatthis-small-1" or "queenmary"); '' until known.
+  String analyzerName = '';
+
   /// Settings > Read the faders over MIDI: open the mixer's MIDI port. Off
   /// by default; with it off SideDeck doesn't touch the mixer's MIDI side.
   bool readMixerMidi = false;
@@ -187,6 +195,24 @@ class DjController extends ChangeNotifier {
     if (e.kind == 'cc' && (e.number == 7 || e.number == 9) && e.channel <= 1) {
       midiFader[e.channel] = e.value;
     }
+  }
+
+  Future<void> _prepareAnalyzer() async {
+    final name = await BeatAnalyzer.prepare();
+    AnalysisCache.setAnalyzer(name);
+    analyzerName = name;
+    _emit();
+  }
+
+  /// Applies to tracks analyzed from now on; Library > Analyze all redoes the rest.
+  Future<void> setBpmRange(BpmRange range) async {
+    bpmRange = range;
+    BeatAnalyzer.setBpmRange(range);
+    _emit();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_bpmRangePref, range.key);
+    } catch (_) {}
   }
 
   Future<void> setReadMixerMidi(bool enabled) async {
@@ -279,9 +305,11 @@ class DjController extends ChangeNotifier {
       usbBuffer = UsbBufferMode.fromKey(prefs.getString(_usbBufferPref));
       listenToMixer = prefs.getBool(_listenPref) ?? false;
       readMixerMidi = prefs.getBool(_midiPref) ?? false;
+      bpmRange = BpmRange.fromKey(prefs.getString(_bpmRangePref));
     } catch (_) {
       return;
     }
+    BeatAnalyzer.setBpmRange(bpmRange);
     if (_disposed) return;
     _engine.setQuantize(quantize);
     if (readMixerMidi) _openMidi();
@@ -476,6 +504,17 @@ class DjController extends ChangeNotifier {
         stat.modified.millisecondsSinceEpoch,
       );
     } catch (_) {}
+    // Not analyzed yet: analyze off the UI thread (the beat model takes a few
+    // seconds), then load with the result. If that fails the engine analyzes
+    // during the load, as before.
+    var fresh = false;
+    if (cached == null) {
+      final analysis = await analyzeTrackFileOffUi(path);
+      if (analysis != null && analysis.bpm > 1) {
+        cached = analysis;
+        fresh = true;
+      }
+    }
 
     final ok = _engine.load(
       deckIndex,
@@ -528,7 +567,7 @@ class DjController extends ChangeNotifier {
     _engine.setFilter(deckIndex, d.filter);
     _engine.setEq(deckIndex, d.eqLow, d.eqMid, d.eqHigh);
 
-    if (cached == null) {
+    if (cached == null || fresh) {
       try {
         final file = File(path);
         final stat = await file.stat();

@@ -97,6 +97,47 @@ inline double bestPhase(const KickEnvelope& env, double periodSec, double durati
   return bestScore > 0.0 ? best : -1.0;
 }
 
+// Like bestPhase, but only offsets within radiusSec of centerSec: fine-tunes a
+// phase that is already right (the beat tracker's) onto the kick transients
+// without ever jumping to the offbeat. Returns centerSec when there is no
+// low-end onset to go by. Result in [0, periodSec).
+inline double bestPhaseNear(const KickEnvelope& env, double periodSec, double durationSec,
+                            double centerSec, double radiusSec) {
+  const int lines = periodSec > 0.0 ? (int)(durationSec / periodSec) : 0;
+  if (env.onset.empty() || env.blockSec <= 0.0 || lines < 4 || radiusSec <= 0.0) {
+    return centerSec;
+  }
+  const int reach = (int)std::lround(radiusSec / env.blockSec);
+  double bestScore = 0.0;
+  double best = centerSec;
+  for (int c = -reach; c <= reach; ++c) {
+    const double offset = centerSec + c * env.blockSec;
+    double score = 0.0;
+    for (int k = 0; k <= lines; ++k) {
+      const int i = env.index(offset + (double)k * periodSec);
+      if (i < 0) {
+        continue;
+      }
+      score += env.onset[(size_t)i];
+      if (i > 0) {
+        score += 0.5 * env.onset[(size_t)i - 1];
+      }
+      if (i + 1 < (int)env.onset.size()) {
+        score += 0.5 * env.onset[(size_t)i + 1];
+      }
+    }
+    // Ties keep the offset nearest the center (c runs outward from -reach,
+    // so only replace on a strictly better score or an equal one nearer 0).
+    if (score > bestScore || (score == bestScore && score > 0.0 &&
+                              std::fabs(offset - centerSec) < std::fabs(best - centerSec))) {
+      bestScore = score;
+      best = offset;
+    }
+  }
+  best = std::fmod(best, periodSec);
+  return best < 0.0 ? best + periodSec : best;
+}
+
 // Phrase 0 goes on the first grid line where the track is actually audible.
 // Anything cleverer guesses at musical structure and lands on beat 2 or 3,
 // which is worse than a predictable start the user can nudge.

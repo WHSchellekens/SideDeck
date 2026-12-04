@@ -90,8 +90,21 @@ DJ_FFI_EXPORT int dj_waveform_copy(DjEngine engine, int deck, float* min_out, fl
 DJ_FFI_EXPORT int dj_waveform_bands_copy(DjEngine engine, int deck, float* low_out, float* mid_out,
                                          float* high_out, int bins);
 
-/** Decode a 60s prefix (22 kHz mono) + BPM/key/grid. Uses ID3 TBPM/TKEY when present. */
+/**
+ * Decode + BPM/key/grid. Android: the whole track, beat grid from the Beat This!
+ * model and key from libKeyFinder (Queen Mary if the model can't run). iOS: a
+ * 60 s prefix with Queen Mary, ID3 TBPM/TKEY when present.
+ */
 DJ_FFI_EXPORT int dj_analyze_file(const char* path, float* bpm, int* key, float* beat_offset);
+
+/** The Beat This! ONNX model (copied). Android only; ignored elsewhere. */
+DJ_FFI_EXPORT void dj_set_beat_model(const unsigned char* data, int size);
+/** Loads ONNX Runtime and the model now (slow; call off the UI thread). 1 when ready. */
+DJ_FFI_EXPORT int dj_prepare_analyzer(void);
+/** "beatthis-small-1" when the beat model analyzes, else "queenmary". Names cached results. */
+DJ_FFI_EXPORT const char* dj_analyzer_name(void);
+/** Settings > BPM range: analysis folds tempos into [min, max] (at least an octave). */
+DJ_FFI_EXPORT void dj_set_bpm_range(float min_bpm, float max_bpm);
 
 /** Length in seconds from the file header / decoder. Does not decode PCM. */
 DJ_FFI_EXPORT double dj_file_duration(const char* path);

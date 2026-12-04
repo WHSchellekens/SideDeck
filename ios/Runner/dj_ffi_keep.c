@@ -47,5 +47,9 @@ __attribute__((used)) static void* const kDjFfiKeep[] = {
     (void*)&dj_waveform_copy,
     (void*)&dj_waveform_bands_copy,
     (void*)&dj_analyze_file,
+    (void*)&dj_set_beat_model,
+    (void*)&dj_prepare_analyzer,
+    (void*)&dj_analyzer_name,
+    (void*)&dj_set_bpm_range,
     (void*)&dj_file_duration,
 };

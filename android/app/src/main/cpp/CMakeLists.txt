@@ -16,16 +16,20 @@ set(DR_LIBS "${SIDEDECK_ROOT}/third_party/dr_libs")
 set(STRETCH_DIR "${SIDEDECK_ROOT}/third_party/signalsmith-stretch")
 set(LINEAR_DIR "${SIDEDECK_ROOT}/third_party/signalsmith-linear")
 set(QM_DSP_DIR "${SIDEDECK_ROOT}/third_party/qm-dsp")
+set(ORT_INCLUDE_DIR "${SIDEDECK_ROOT}/third_party/onnxruntime/include")
 
 add_subdirectory("${OBOE_DIR}" oboe-build)
 add_subdirectory("${QM_DSP_DIR}" qm-dsp-build)
+include("${SIDEDECK_ROOT}/third_party/libkeyfinder.cmake")
 include("${SIDEDECK_ROOT}/third_party/opus_stack.cmake")
 
 add_library(dj_engine SHARED
   "${ENGINE_DIR}/dj_engine.cpp"
   "${ENGINE_DIR}/last_error.cpp"
 )
-target_compile_definitions(dj_engine PRIVATE _USE_MATH_DEFINES)
+# Beat This! grid (ONNX Runtime, opened at run time) + libKeyFinder key; see
+# native/engine/analyze_neural.hpp. iOS builds without it.
+target_compile_definitions(dj_engine PRIVATE _USE_MATH_DEFINES SIDEDECK_NEURAL_ANALYSIS=1)
 target_compile_options(dj_engine PRIVATE -fexceptions)
 
 target_include_directories(dj_engine PRIVATE
@@ -34,16 +38,19 @@ target_include_directories(dj_engine PRIVATE
   "${STRETCH_DIR}"
   "${LINEAR_DIR}/include"
   "${QM_DSP_DIR}"
+  "${ORT_INCLUDE_DIR}"
 )
 
 find_library(log-lib log)
 
 target_link_libraries(dj_engine
+  keyfinder
   qm_dsp
   oboe
   opusfile
   vorbisfile
   android
   mediandk
+  dl
   ${log-lib}
 )
